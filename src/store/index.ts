@@ -2,6 +2,8 @@ import { create } from 'zustand'
 import type { AppData, DayRecord, ProteinItem, ExercisePlan, WorkoutDay, SavedFood } from '../domain/types'
 import { blankDay, ymd } from '../domain/types'
 import { ensureEntry, adjustSetCount as _adjustSetCount } from '../domain/progression'
+import { newExercise, stepTime, timeTarget, exerciseKind } from '../domain/exercise'
+import type { ExerciseKind } from '../domain/exercise'
 import { applyDial } from '../domain/pref'
 import { WK } from '../domain/plan'
 import { merge } from '../domain/merge'
@@ -25,6 +27,7 @@ export interface AppState extends AppData {
   setReps(date: string, exId: string, setIndex: number, value: string): void
   toggleSetDone(date: string, exId: string, setIndex: number): void
   adjustWeight(date: string, exId: string, direction: 1 | -1): void
+  adjustTime(date: string, exId: string, direction: 1 | -1): void
   adjustSetCount(date: string, exId: string, direction: 1 | -1): void
   adjustDial(
     date: string,
@@ -49,8 +52,9 @@ export interface AppState extends AppData {
   setProteinGoal(grams: number): void
   setBodyWeight(date: string, value: string): void
   updateExerciseName(wkKey: string, exId: string, name: string): void
-  addExercise(wkKey: string): void
+  addExercise(wkKey: string, kind: ExerciseKind): void
   removeExercise(wkKey: string, exId: string): void
+  reorderExercises(wkKey: string, fromId: string, toId: string): void
   importData(incoming: AppData): void
   exportData(): AppData
 }
@@ -109,7 +113,8 @@ export const useStore = create<AppState>()((set, get) => ({
       const set_ = entry.sets[setIndex]
       const wasD = set_.d
       const newD = !wasD
-      const r = wasD ? set_.r : set_.r ?? ex.hi
+      const fill = exerciseKind(ex) === 'timed' ? timeTarget(entry, ex) : ex.hi
+      const r = wasD ? set_.r : set_.r ?? fill
       const sets = entry.sets.map((st, i) =>
         i === setIndex ? { ...st, d: newD, r } : st,
       )
@@ -129,6 +134,21 @@ export const useStore = create<AppState>()((set, get) => ({
       const entry = ensureEntry(day, s.days, date, ex)
       const inc = ex.inc ?? 5
       const w = Math.max(0, Math.round((entry.w + direction * inc) * 10) / 10)
+      const updated: DayRecord = {
+        ...day,
+        u: Date.now(),
+        ex: { ...day.ex, [exId]: { ...entry, w } },
+      }
+      return { days: { ...s.days, [date]: updated } }
+    }),
+
+  adjustTime: (date, exId, direction) =>
+    set((s) => {
+      const day = getDay(s, date)
+      const ex = getPlanEx(s.plan, exId)
+      if (!ex) return {}
+      const entry = ensureEntry(day, s.days, date, ex)
+      const w = stepTime(timeTarget(entry, ex), direction)
       const updated: DayRecord = {
         ...day,
         u: Date.now(),
@@ -228,12 +248,11 @@ export const useStore = create<AppState>()((set, get) => ({
       return { plan: { ...s.plan, [wkKey]: { ...wk, ex: wk.ex.map((e) => e.id === exId ? { ...e, n: name } : e) } } }
     }),
 
-  addExercise: (wkKey) =>
+  addExercise: (wkKey, kind) =>
     set((s) => {
       const wk = s.plan[wkKey]
       if (!wk) return {}
-      const id = `ex-${Date.now()}`
-      const ex: ExercisePlan = { id, n: 'New exercise', sets: 3, lo: 10, hi: 12, w: 0, inc: 5 }
+      const ex: ExercisePlan = newExercise(kind, `ex-${Date.now()}`)
       return { plan: { ...s.plan, [wkKey]: { ...wk, ex: [...wk.ex, ex] } } }
     }),
 
@@ -242,6 +261,19 @@ export const useStore = create<AppState>()((set, get) => ({
       const wk = s.plan[wkKey]
       if (!wk) return {}
       return { plan: { ...s.plan, [wkKey]: { ...wk, ex: wk.ex.filter((e) => e.id !== exId) } } }
+    }),
+
+  reorderExercises: (wkKey, fromId, toId) =>
+    set((s) => {
+      const wk = s.plan[wkKey]
+      if (!wk) return {}
+      const from = wk.ex.findIndex((e) => e.id === fromId)
+      const to = wk.ex.findIndex((e) => e.id === toId)
+      if (from < 0 || to < 0 || from === to) return {}
+      const ex = [...wk.ex]
+      const [moved] = ex.splice(from, 1)
+      ex.splice(to, 0, moved)
+      return { plan: { ...s.plan, [wkKey]: { ...wk, ex } } }
     }),
 
   importData: (incoming) =>

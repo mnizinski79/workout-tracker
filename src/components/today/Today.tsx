@@ -1,7 +1,23 @@
 import { useState } from 'react'
+import {
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+} from '@dnd-kit/core'
+import { restrictToVerticalAxis } from '@dnd-kit/modifiers'
+import {
+  SortableContext,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable'
 import { useStore } from '../../store/index'
 import { blankDay, weekDayDate, dateToWkKey } from '../../domain/types'
 import { protTotal, nextUp } from '../../domain/protein'
+import { KIND_LABEL } from '../../domain/exercise'
+import type { ExerciseKind } from '../../domain/exercise'
 import { ExerciseCard } from './ExerciseCard'
 import { WarmUpSection } from './WarmUpSection'
 import { CoolDownSection } from './CoolDownSection'
@@ -13,6 +29,12 @@ interface TodayProps {
   onDateChange: (date: string) => void
   onPhotoOpen: (photoId: string, date: string) => void
 }
+
+const KIND_OPTIONS: [ExerciseKind, string][] = [
+  ['weights', 'Reps with a weight you adjust'],
+  ['bodyweight', 'Reps only, no weight'],
+  ['timed', 'A hold with a countdown timer'],
+]
 
 const WK_OPTIONS: [string, string][] = [
   ['tue', 'Tue'],
@@ -27,8 +49,14 @@ export function Today({ date, onDateChange, onPhotoOpen }: TodayProps) {
   const plan = useStore((s) => s.plan)
   const addProteinItem = useStore((s) => s.addProteinItem)
   const addExercise = useStore((s) => s.addExercise)
+  const reorderExercises = useStore((s) => s.reorderExercises)
+  const sensors = useSensors(
+    useSensor(PointerSensor),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  )
 
   const [editMode, setEditMode] = useState(false)
+  const [picking, setPicking] = useState(false)
 
   const day = days[date] ?? blankDay()
   const k = dateToWkKey(date)
@@ -84,7 +112,10 @@ export function Today({ date, onDateChange, onPhotoOpen }: TodayProps) {
               <button
                 className="btn ghost"
                 style={{ minHeight: 32, padding: '0 10px', fontSize: 13 }}
-                onClick={() => setEditMode((v) => !v)}
+                onClick={() => {
+                  setEditMode((v) => !v)
+                  setPicking(false)
+                }}
               >
                 {editMode ? 'Done' : 'Edit'}
               </button>
@@ -141,17 +172,55 @@ export function Today({ date, onDateChange, onPhotoOpen }: TodayProps) {
       </section>
 
       {W && <WarmUpSection date={date} />}
-      {W && W.ex.map((ex) => (
-        <ExerciseCard key={ex.id} date={date} exercise={ex} editMode={editMode} wkKey={k!} />
-      ))}
-      {W && editMode && (
+      {W && (
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          modifiers={[restrictToVerticalAxis]}
+          onDragEnd={(e) => {
+            if (e.over && e.active.id !== e.over.id) {
+              reorderExercises(k!, String(e.active.id), String(e.over.id))
+            }
+          }}
+        >
+          <SortableContext items={W.ex.map((ex) => ex.id)} strategy={verticalListSortingStrategy}>
+            {W.ex.map((ex) => (
+              <ExerciseCard key={ex.id} date={date} exercise={ex} editMode={editMode} wkKey={k!} />
+            ))}
+          </SortableContext>
+        </DndContext>
+      )}
+      {W && editMode && !picking && (
         <button
           className="btn ghost"
           style={{ width: '100%', marginBottom: 8 }}
-          onClick={() => addExercise(k!)}
+          onClick={() => setPicking(true)}
         >
           + Add exercise
         </button>
+      )}
+      {W && editMode && picking && (
+        <section className="card">
+          <h3>What kind of exercise?</h3>
+          <div className="kind-picker">
+            {KIND_OPTIONS.map(([kind, hint]) => (
+              <button
+                key={kind}
+                className="kind-opt"
+                onClick={() => {
+                  addExercise(k!, kind)
+                  setPicking(false)
+                }}
+              >
+                <b>{KIND_LABEL[kind]}</b>
+                <span>{hint}</span>
+              </button>
+            ))}
+          </div>
+          <button className="btn ghost" style={{ width: '100%', marginTop: 8 }} onClick={() => setPicking(false)}>
+            Cancel
+          </button>
+        </section>
       )}
       {W && !editMode && (
         <div className="meta" style={{ padding: '0 4px' }}>

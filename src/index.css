@@ -33,7 +33,7 @@ body{background:var(--bg);color:var(--ink);font:16px/1.4 var(--body);-webkit-tex
 button,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-#root{max-width:560px;margin:0 auto;padding:0 16px}
+#root{padding:0 16px}
 header{padding:16px 0 8px;display:flex;flex-direction:column;gap:6px}
 .kicker{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;color:var(--muted)}
 .kicker b{font-family:var(--display);font-size:15px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink)}
@@ -115,6 +115,18 @@ textarea.sum{width:100%;min-height:118px;border:1px solid var(--line);border-rad
 .phl{font-size:12px;color:var(--muted);text-align:center;margin-top:2px}
 #pv{position:fixed;inset:0;background:rgba(8,10,10,.94);z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px}
 #pv[hidden]{display:none}
+.kind-picker{display:grid;gap:8px}
+.kind-opt{display:flex;flex-direction:column;gap:2px;align-items:flex-start;text-align:left;padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);min-height:56px}
+.kind-opt b{font-weight:700}
+.kind-opt span{font-size:13px;color:var(--muted)}
+.timer-start{width:100%;margin-top:10px;display:flex;align-items:center;justify-content:center;gap:8px}
+.timer-overlay{position:fixed;inset:0;z-index:30;background:rgba(8,10,10,.94);display:flex;align-items:center;justify-content:center;padding:16px}
+.timer-box{width:100%;max-width:360px;text-align:center;display:flex;flex-direction:column;gap:18px}
+.timer-title{color:var(--muted);font-weight:600;letter-spacing:.08em;text-transform:uppercase;font-size:13px}
+.timer-time{font:700 96px/1 var(--display);color:#e8eeeb;font-variant-numeric:tabular-nums}
+.timer-actions{display:flex;gap:10px}
+.timer-actions .btn{flex:1}
+.timer-overlay .btn.ghost{color:#f08a58;border-color:#f08a58}
 #pv img{max-width:100%;max-height:calc(100% - 80px);object-fit:contain;border-radius:8px}
 #pv .pvb{display:flex;gap:10px}
 #pv .btn.ghost{color:#f08a58;border-color:#f08a58}
@@ -127,7 +139,8 @@ svg.bwc line{stroke:var(--line)}
 svg.bwc polyline{fill:none;stroke:var(--accent);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
 svg.bwc circle{fill:var(--accent)}
 nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);display:flex;justify-content:center;z-index:5}
-nav.tabs div{display:grid;grid-template-columns:repeat(4,1fr);width:100%;max-width:560px}
+nav.tabs[hidden]{display:none}
+nav.tabs div{display:grid;grid-template-columns:repeat(4,1fr);width:100%}
 nav.tabs button{border:0;background:none;min-height:72px;font:600 14px var(--body);letter-spacing:.04em;color:var(--muted);border-top:3px solid transparent;padding:6px 4px 18px}
 nav.tabs button.on{color:var(--ink);border-top-color:var(--accent)}
 #toast{position:fixed;left:50%;bottom:78px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:99px;font-weight:600;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9;max-width:92%}
